@@ -21,20 +21,28 @@ when this tool is invoked clear out the agent1 state varibles. Clear out the age
 we would also have to reset the counter everytime it loops back to its previous agent for help
 
 """
-
+#remember one thing, conditional edges can't update the state variables
 
 #library imports
 from typing import TypedDict, Optional
-
+from tools.clone_repo import clone_repo
+from tools.list_files import list_files
+from tools.edit_file import edit_file
+from tools.read_file import read_file
+from tools.report_write import report_write
+from tools.run_shell import run_shell
+from tools.sandbox_manager import create_branch, discard_attempt, commit_changes
+from tools.search_code import search_code
 
 class PipelineState(TypedDict):
     user_prompt: str 
     git_url: str 
+    job_id: str
     failed_stage: Optional[str] #to hold which stage failed 
     failed_reason: Optional[str] #to hold why it failed 
-    repo_file_path: Optional[list[str]] 
+    file_mainfest: Optional[list[str]] #path of files in target_repo and number code lines in each
     clonned_repo_path: Optional[str] 
-    agent_init_status: Optional[bool] 
+    api_init_status: Optional[bool] 
     container_id: Optional[int]
     dockerfile_path: Optional[str] #dockerfile path that is present in the target_repo
     image_tag: Optional[str] #docker container image tag
@@ -42,6 +50,40 @@ class PipelineState(TypedDict):
     a2_max_tries = 3 #number of hypothesis agent2 gets to try
     a2_fallback_used = False #agent2 to agent1 loop
     a3_rectification_used = False #agent3 to agent1 or agent2 loop
-    a3_empty_retried = False #if agent3 failed to write the end report
+    solution_repo_path: Optional[str]
 
- 
+#all the node functions:
+
+def clone_repo_node(state: PipelineState):
+    
+    print(f"clonning: {state["git_url"]}")    
+    repo_url = state["git_url"]
+    result = clone_repo(repo_url)
+
+    if result["success"]:
+        print(f"clonned at: {state["clonned_repo_path"]}")
+        return {"clonned_repo_path": result["relative_path"]}
+    else:
+        return {"failed_stage": "clone_repo_node", "failed_reason": result["error"]}
+
+def scan_repo_files(state: PipelineState):
+
+    print(f"scanning: {state.get("clonned_repo_path")}")
+    result = list_files()
+
+    if result["success"]:
+        print("done scanning")
+        return {"file_manifest": result["file_manifest"]}
+    else:
+        return {"failed_stage": "scan_repo_files", "failed_reason": result["error"]}
+
+
+
+
+
+
+
+
+
+
+
